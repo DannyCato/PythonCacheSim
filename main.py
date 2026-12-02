@@ -71,6 +71,10 @@ def main():
     # else:
     #     print(f"Staying in manual mode...")
     
+    if (arguments["LRU"]):
+        cache = LRUCache(sets, BlocksPerSet, wordsPerBlock)
+    else:
+        cache = RandomCache(sets, BlocksPerSet, wordsPerBlock)
 
     # if BlocksPerSet == 1:
     #     offset = math.log2(bytesPerBlock)
@@ -84,6 +88,8 @@ def main():
     #     tag = 32 - (offset + idx)
     #     SizeOfCache = nominal_cache_size + blocks * (((1 + int(math.ceil(math.log2(BlocksPerSet)))) + tag) // 8)
     #     print(f"Blocks in cache: {blocks}\nNumber of sets: {sets}\nPartition: offset- {offset} index - {idx} offset - {tag}\nReal size: {SizeOfCache}")
+
+    
 
     # LRU_Finder = dataStructures.CircularQueue(sets)
     # if BlocksPerSet == 1:
