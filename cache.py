@@ -1,0 +1,123 @@
+from abc import ABC, abstractmethod
+from dataStructures import CircularQueue
+from history import History
+import random
+
+class Cache(ABC):
+    def __repr__(self) -> str:
+        if self._blocks_per_set > 1:
+            return f"{self.__qualname__}({self._words_per_block}B blocks in {self._blocks_per_set}-way Set Associative. {self._number_of_sets} Sets and {self._blocks} Blocks)"
+        else:
+            return f"{self.__qualname__}({self._words_per_block}B blocks Direct Mapped. {self._blocks} Blocks)"
+
+    def __init__(self, sets, blocks_per_set, word_per_block):
+        self._number_of_sets = sets
+        self._blocks_per_set = blocks_per_set
+        self._blocks = sets * blocks_per_set
+        self._words_per_block = word_per_block
+        self._sets = [[-1 for _ in range(self._blocks_per_set)] for _ in range(self._number_of_sets)]
+
+        self.history = History()
+
+    def _writeHistory(self, addr: int, setIndex: int, blockIndex: int, replaced: int | None = None):
+        self.history.append(f"Hit:True,\tRawAddr:{addr},\tRealAddr:{self._getBlockAddr(addr)},\tSetIndex:{setIndex},\tBlockIndex:{blockIndex},\tReplaced: " + "N/A" if replaced is None else str(replaced))
+
+    def _getBlockValue(self, setIndex: int, blockIndex: int):
+        return self._sets[setIndex][blockIndex]
+
+    def _getBlockAddr(self, addr: int) -> int:
+        return addr // self._words_per_block
+
+    def _getSetIndex(self, addr: int) -> int:
+        return int(self._getBlockAddr(addr) % self._number_of_sets)
+
+    def getNumSlots(self) -> int:
+        return self._blocks_per_set
+
+    def _setBlockValue(self, setIndex: int, blockIndex: int, addr: int):
+        self._sets[setIndex][blockIndex] = addr
+
+    def _hit(self, addr: int, inCache: bool, setIndex: int, blockIndex: int):
+        if inCache:
+            print(f"Hit for {addr} located at" + "" if self._blocks_per_set == 1 else f" Set {setIndex} in", f"block {setIndex if self._blocks_per_set == 1 else blockIndex}")
+            self._writeHistory(addr, setIndex, blockIndex)
+            # self.history.append(f"Hit:True,\tRawAddr:{addr},\tRealAddr:{self._getBlockAddr(addr)},\tSetIndex:{setIndex},\tBlockIndex:{blockIndex},\tReplaced:N/A")
+            return True
+        else:       
+            return False
+
+    @abstractmethod
+    def reset(self):
+        for i in range(len(self._sets)):
+            for j in range(i):
+                self._sets[i][j] = -1
+
+    @abstractmethod
+    def _getNext(self, setIndex):
+        pass
+
+    @abstractmethod
+    def push(self, addr: int) -> int:
+        pass
+
+    def addrInCache(self, addr) -> tuple[bool, int, int]:
+        index = self._getSetIndex(addr)
+        cache_set = self._sets[index]
+        if addr not in cache_set:
+            return False, -1, -1
+
+        for i in range(len(cache_set)):
+            if addr == cache_set[i]:
+                return True, index, i
+        return False, -1, -1
+
+class RandomCache(Cache):
+    def __init__(self, sets, blocks_per_set, block_size) -> None:
+        super().__init__(sets, blocks_per_set, block_size)
+
+    def _getNext(self, setIndex):
+        return random.randint(0, self.getNumSlots() - 1)
+
+    def reset(self):
+        return super().reset()
+
+    def push(self, addr: int):
+        inCache, setIndex, blockIndex = self.addrInCache(addr)
+        if self._hit(addr, inCache, setIndex, blockIndex):
+            pass
+        else:
+            nextBlockIndex = self._getNext(setIndex)
+            oldVal = self._getBlockValue(setIndex, blockIndex)
+            self._writeHistory(addr, setIndex, blockIndex, oldVal)
+            print(f"Miss! :(\nPutting {addr} at" + "" if self._blocks_per_set == 1 else f"Set {setIndex} in", f"block {setIndex if self._blocks_per_set == 1 else nextBlockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
+            self._setBlockValue(setIndex, blockIndex, addr)
+        return oldVal
+            
+    
+class LRUCache(Cache):
+    def __init__(self, sets, blocks_per_set, block_size) -> None:
+        super().__init__(sets, blocks_per_set, block_size)
+        self._LRUS = [CircularQueue(blocks_per_set) for _ in range(sets)]
+        
+    def reset(self):
+        super().reset()
+        for LRU in self._LRUS:
+            LRU.clear()
+
+    def _getNext(self, setIndex):
+        pass
+
+    def push(self, addr: int):
+        inCache, setIndex, blockIndex = self.addrInCache(addr)
+        LRU : CircularQueue = self._LRUS[setIndex]
+        if self._hit(addr, inCache, setIndex, blockIndex):
+            LRU.find_and_append(addr)
+        else:
+            oldVal = LRU.peekTail()
+            _, _, nextBlockIndex = self.addrInCache(oldVal)
+            self._writeHistory(addr, setIndex, blockIndex, oldVal)
+            print(f"Miss! :(\nPutting {addr} at" + "" if self._blocks_per_set == 1 else f"Set {setIndex} in", f"block {setIndex if self._blocks_per_set == 1 else nextBlockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
+            self._setBlockValue(setIndex, blockIndex, addr)
+            LRU.enqueue(addr)
+        return oldVal
+            

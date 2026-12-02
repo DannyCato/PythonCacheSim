@@ -58,6 +58,10 @@ class _AbstractQueue(ABC):
     def clear(self):
         self._l.clear()
 
+    @abstractmethod
+    def peek(self, index: int):
+        return self._l[index]
+
 class Queue(_AbstractQueue):
     def isFull(self):
         super().isFull()
@@ -128,6 +132,15 @@ class CircularQueue(_AbstractQueue):
     
     def isEmpty(self) -> bool:
         return self._size == 0
+
+    def peek(self, index: int):
+        return super().peek(self._circlifyIndex(index))
+
+    def peekHead(self):
+        return self._l[self._head]
+    
+    def peekTail(self):
+        return self._l[self._tail]
 
     def pluck_index(self, index):
         arr = list(self)

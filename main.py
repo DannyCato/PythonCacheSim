@@ -3,6 +3,8 @@ import math
 import random
 import argparse
 
+from cache import Cache, LRUCache, RandomCache
+
 def _short(arg: str):
     return "-" + arg 
 
@@ -91,6 +93,8 @@ def main():
     history = list()
     LRUs = [dataStructures.CircularQueue(blocks) for _ in range(sets)]
 
+    # c_Pol : Cache = RandomCache()
+
     while True:
         print("Provide a word address")
         raw_address = input()
@@ -127,10 +131,9 @@ def main():
                         break
                     random_index += 1
             else:
-                random_index = random.randint(0,len(list_at_index)-1)
+                pass
             old_val = list_at_index[random_index]
             print(old_val)
-            print(f"Miss! :(\nPutting {raw_address}", "" if BlocksPerSet == 1 else f"Set {index} in", f"at block {index if BlocksPerSet == 1 else random_index}. Replacing {(old_val if old_val != -1 else 'Invalid')}")
             list_at_index[random_index] = address
             history.append(f"Hit:False,\tRawAddr:{raw_address},\tRealAddr:{address},\tSetIndex:{index},\tBlockIndex:{random_index},\tReplaced:{(old_val if old_val != -1 else 'Invalid')}")
             # LRU_Finder.dequeue()
