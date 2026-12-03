@@ -72,14 +72,15 @@ class Cache(ABC):
     def push(self, addr: int) -> int:
         pass
 
-    def addrInCache(self, addr) -> tuple[bool, int, int]:
+    def addrInCache(self, addr) -> tuple[bool, int, int, int]:
+        normalizedAddr = self._getBlockAddr(addr)
         setIndex = self._getSetIndex(addr)
         blockIndex = self._findInSet(addr, setIndex)
         
         if blockIndex != -1:
-            return True, setIndex, blockIndex
+            return True, setIndex, blockIndex, normalizedAddr
         else:
-            return False, setIndex, -1
+            return False, setIndex, -1, normalizedAddr
 
 class RandomCache(Cache):
     def __init__(self, blocks, blocks_per_set, block_size) -> None:
@@ -92,7 +93,7 @@ class RandomCache(Cache):
         return super().reset()
 
     def push(self, addr: int):
-        inCache, setIndex, blockIndex = self.addrInCache(addr)
+        inCache, setIndex, blockIndex, normalizedAddr = self.addrInCache(addr)
         if self._hit(addr, inCache, setIndex, blockIndex):
             return addr
         else:
@@ -100,7 +101,7 @@ class RandomCache(Cache):
             oldVal = self._getBlockValue(setIndex, blockIndex)
             self._writeHistory(addr, setIndex, blockIndex, oldVal)
             print(f"Miss! :(\nPutting {addr}" +"" if self._blocks_per_set == 1 else f" in Set {setIndex}", f"in block {setIndex if self._blocks_per_set == 1 else blockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
-            self._setBlockValue(setIndex, blockIndex, addr)
+            self._setBlockValue(setIndex, blockIndex, normalizedAddr)
         return oldVal
             
     
@@ -118,13 +119,13 @@ class LRUCache(Cache):
         pass
 
     def push(self, addr: int):
-        inCache, setIndex, blockIndex = self.addrInCache(addr)
+        inCache, setIndex, blockIndex, normalizedAddr = self.addrInCache(addr)
         LRU : CircularQueue = self._LRUS[setIndex]
         if self._hit(addr, inCache, setIndex, blockIndex):
-            LRU.find_and_append(addr)
+            LRU.find_and_append(normalizedAddr)
             return addr
         else:
-            popped = LRU.enqueue(addr)
+            popped = LRU.enqueue(normalizedAddr)
             if popped is not None:
                 oldVal = popped
             else:
