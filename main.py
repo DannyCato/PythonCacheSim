@@ -66,11 +66,10 @@ def main():
             entry = random.randint(0, 5*blocks)
             entries.append(entry)
 
-    # if (arguments["LRU"]):
-    #     cache = LRUCache(blocks, BlocksPerSet, wordsPerBlock)
-    # else:
-    #     cache = RandomCache(blocks, BlocksPerSet, wordsPerBlock)
-    cache = LRUCache(blocks, BlocksPerSet, wordsPerBlock)
+    if (arguments["LRU"]):
+        cache = LRUCache(blocks, BlocksPerSet, wordsPerBlock)
+    else:
+        cache = RandomCache(blocks, BlocksPerSet, wordsPerBlock)
 
     while True:
         print("Provide a word address")

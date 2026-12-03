@@ -19,10 +19,15 @@ class Cache(ABC):
 
         self.history = History()
 
-    def _writeHistory(self, addr: int, setIndex: int, blockIndex: int, replaced: int | None = None):
+    def _writeHistory(self, wasHit: bool, addr: int, setIndex: int, blockIndex: int, replaced: int | None = None):
+        replace_txt = ""
         if replaced is None:
-            replaced = -1
-        self.history.append(f"Hit:True,\tRawAddr:{addr},\tRealAddr:{self._getBlockAddr(addr)},\tSetIndex:{setIndex},\tBlockIndex:{blockIndex},\tReplaced: " + "N/A" if replaced == -1 else str(replaced))
+            replace_txt = "N/A"
+        elif replaced == -1:
+            replace_txt = "Invalid"
+        else:
+            replace_txt = f"{replaced}"
+        self.history.append(f"Hit:{wasHit},\tRawAddr:{addr},\tRealAddr:{self._getBlockAddr(addr)},\tSetIndex:{setIndex},\tBlockIndex:{blockIndex},\tReplaced:{replace_txt}")
 
     def _getBlockValue(self, setIndex: int, blockIndex: int):
         return self._sets[setIndex][blockIndex]
@@ -42,8 +47,7 @@ class Cache(ABC):
     def _hit(self, addr: int, inCache: bool, setIndex: int, blockIndex: int):
         if inCache:
             print(f"Hit for {addr} located at" + ("" if self._blocks_per_set == 1 else f" Set {setIndex} in"), f"block {setIndex if self._blocks_per_set == 1 else blockIndex}")
-            self._writeHistory(addr, setIndex, blockIndex)
-            # self.history.append(f"Hit:True,\tRawAddr:{addr},\tRealAddr:{self._getBlockAddr(addr)},\tSetIndex:{setIndex},\tBlockIndex:{blockIndex},\tReplaced:N/A")
+            self._writeHistory(inCache, addr, setIndex, blockIndex)
             return True
         else:       
             return False
@@ -60,8 +64,9 @@ class Cache(ABC):
 
     @abstractmethod
     def reset(self):
+        self.history.append("Cache Cleared")
         for i in range(len(self._sets)):
-            for j in range(i):
+            for j in range(len(self._sets[i])):
                 self._sets[i][j] = -1
 
     @abstractmethod
@@ -75,7 +80,7 @@ class Cache(ABC):
     def addrInCache(self, addr) -> tuple[bool, int, int, int]:
         normalizedAddr = self._getBlockAddr(addr)
         setIndex = self._getSetIndex(addr)
-        blockIndex = self._findInSet(addr, setIndex)
+        blockIndex = self._findInSet(normalizedAddr, setIndex)
         
         if blockIndex != -1:
             return True, setIndex, blockIndex, normalizedAddr
@@ -99,7 +104,7 @@ class RandomCache(Cache):
         else:
             blockIndex = self._getNext(setIndex)
             oldVal = self._getBlockValue(setIndex, blockIndex)
-            self._writeHistory(addr, setIndex, blockIndex, oldVal)
+            self._writeHistory(inCache, addr, setIndex, blockIndex, oldVal)
             print(f"Miss! :(\nPutting {addr}" +"" if self._blocks_per_set == 1 else f" in Set {setIndex}", f"in block {setIndex if self._blocks_per_set == 1 else blockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
             self._setBlockValue(setIndex, blockIndex, normalizedAddr)
         return oldVal
@@ -132,8 +137,8 @@ class LRUCache(Cache):
                 oldVal = -1
 
             blockIndex = self._findInSet(oldVal, setIndex)
-            self._writeHistory(addr, setIndex, blockIndex, oldVal)
-            print(f"Miss! :(\nPutting {addr} at" + "" if self._blocks_per_set == 1 else f"Set {setIndex} in", f"block {setIndex if self._blocks_per_set == 1 else blockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
-            self._setBlockValue(setIndex, blockIndex, addr)
+            self._writeHistory(inCache, addr, setIndex, blockIndex, oldVal)
+            print(f"Miss! :(\nPutting {addr} at" + ("" if self._blocks_per_set == 1 else f"Set {setIndex} in"), f"block {setIndex if self._blocks_per_set == 1 else blockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
+            self._setBlockValue(setIndex, blockIndex, normalizedAddr)
         return oldVal
             

@@ -2,7 +2,10 @@
 
 class History:
     def __repr__(self) -> str:
-        return f"History({self._length} items)" + f": {[i for i in self._history]}" if self._length > 0 else ""
+        h = ''
+        for i in self._history:
+            h += '\n' + i
+        return f"History({self._length} items)" + f": {h}" if self._length > 0 else ""
 
     def __init__(self) -> None:
         self._history = list()
