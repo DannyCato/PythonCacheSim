@@ -137,14 +137,17 @@ class CircularQueue(_AbstractQueue):
         return super().peek(self._circlifyIndex(index))
 
     def peekHead(self):
+        if self._size == 0:
+            return None
         return self._l[self._head]
     
     def peekTail(self):
+        if self._size == 0:
+            return None
         return self._l[self._tail]
 
     def pluck_index(self, index):
         arr = list(self)
-        print(arr)
         arr.pop(index)
 
         self.clear()
@@ -184,12 +187,13 @@ class CircularQueue(_AbstractQueue):
         return val
 
     def enqueue(self, item):
+        old_val = None
         if self.isFull():
-            self.dequeue()
+            old_val = self.dequeue()
         self._l[self._head] = item
         self._incrementHead()
         self._size += 1
-        return True
+        return old_val
     
     def clear(self):
         self._size = 0

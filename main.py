@@ -38,7 +38,6 @@ def main():
     print("Number of words per block is", wordsPerBlock)  
     print("Number of bytes per block is", bytesPerBlock)  
 
-    # + 1 for whole number output
     blocks = (nominal_cache_size) // bytesPerBlock 
 
     while True:
@@ -57,7 +56,6 @@ def main():
             print(f"Error: Bad input, please input 'S' or 'DM'") 
             continue
         break
-    # end while
     
     sets = math.ceil(blocks / BlocksPerSet)
     print("Number of", "Sets" if BlocksPerSet != 1 else "Blocks","is", sets)
@@ -67,83 +65,29 @@ def main():
         for i in range(blocks):
             entry = random.randint(0, 5*blocks)
             entries.append(entry)
-        #end for
+
+    # if (arguments["LRU"]):
+    #     cache = LRUCache(blocks, BlocksPerSet, wordsPerBlock)
     # else:
-    #     print(f"Staying in manual mode...")
-    
-    if (arguments["LRU"]):
-        cache = LRUCache(sets, BlocksPerSet, wordsPerBlock)
-    else:
-        cache = RandomCache(sets, BlocksPerSet, wordsPerBlock)
-
-    # if BlocksPerSet == 1:
-    #     offset = math.log2(bytesPerBlock)
-    #     idx = math.log2(blocks)
-    #     tag = 32 - (offset + idx)
-    #     SizeOfCache = nominal_cache_size + blocks * ((1 + tag) / 8)
-    #     print(f"Blocks in cache: {blocks}\nNumber of sets: {sets}\nPartition: offset- {offset} index - {idx} offset - {tag}\nReal size: {SizeOfCache}")
-    # else:
-    #     offset = math.log2(bytesPerBlock)
-    #     idx = math.log2(sets)
-    #     tag = 32 - (offset + idx)
-    #     SizeOfCache = nominal_cache_size + blocks * (((1 + int(math.ceil(math.log2(BlocksPerSet)))) + tag) // 8)
-    #     print(f"Blocks in cache: {blocks}\nNumber of sets: {sets}\nPartition: offset- {offset} index - {idx} offset - {tag}\nReal size: {SizeOfCache}")
-
-    
-
-    # LRU_Finder = dataStructures.CircularQueue(sets)
-    # if BlocksPerSet == 1:
-    #     cache = [-1 for _ in range(sets)]
-    # else:
-    cache = [[-1 for _ in range(BlocksPerSet)] for _ in range(sets)]
-    history = list()
-    LRUs = [dataStructures.CircularQueue(blocks) for _ in range(sets)]
-
-    # c_Pol : Cache = RandomCache()
+    #     cache = RandomCache(blocks, BlocksPerSet, wordsPerBlock)
+    cache = LRUCache(blocks, BlocksPerSet, wordsPerBlock)
 
     while True:
         print("Provide a word address")
         raw_address = input()
-        address = 0
 
         if not raw_address.isdecimal():
             match raw_address: 
                 case "clear" | "c":
-                    cache.clear()  
+                    cache.reset()  
                     print("cache cleared")
                 case "history" | "h":
-                    for i in history:
-                        print(i)
+                    print(cache.history)
                 case _:
                     print("Error: Unknown Command")
             continue
         else:
-            raw_address = int(raw_address)
-            address = int(raw_address) // wordsPerBlock
-
-        index = int(address % sets)
-        # print("index is",index)
-        list_at_index = cache[index]
-        real_ind = index_of(list_at_index, address)
-        if address in list_at_index:
-            print(f"Hit for {raw_address} located at", "" if BlocksPerSet == 1 else f"Set {index} in", f"block {index if BlocksPerSet == 1 else real_ind}")
-            history.append(f"Hit:True,\tRawAddr:{raw_address},\tRealAddr:{address},\tSetIndex:{index},\tBlockIndex:{real_ind},\tReplaced:N/A")
-            # LRU_Finder
-        else:
-            random_index = 0
-            if -1 in list_at_index:
-                for i in list_at_index:
-                    if i == -1:
-                        break
-                    random_index += 1
-            else:
-                pass
-            old_val = list_at_index[random_index]
-            print(old_val)
-            list_at_index[random_index] = address
-            history.append(f"Hit:False,\tRawAddr:{raw_address},\tRealAddr:{address},\tSetIndex:{index},\tBlockIndex:{random_index},\tReplaced:{(old_val if old_val != -1 else 'Invalid')}")
-            # LRU_Finder.dequeue()
-            # LRU_Finder.enqueue(address)    main()
+            cache.push(int(raw_address))
             
 
 if __name__ == "__main__":

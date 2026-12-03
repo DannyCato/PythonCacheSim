@@ -10,17 +10,19 @@ class Cache(ABC):
         else:
             return f"{self.__qualname__}({self._words_per_block}B blocks Direct Mapped. {self._blocks} Blocks)"
 
-    def __init__(self, sets, blocks_per_set, word_per_block):
-        self._number_of_sets = sets
+    def __init__(self, blocks, blocks_per_set, word_per_block):
+        self._number_of_sets = blocks // blocks_per_set
         self._blocks_per_set = blocks_per_set
-        self._blocks = sets * blocks_per_set
+        self._blocks = blocks
         self._words_per_block = word_per_block
         self._sets = [[-1 for _ in range(self._blocks_per_set)] for _ in range(self._number_of_sets)]
 
         self.history = History()
 
     def _writeHistory(self, addr: int, setIndex: int, blockIndex: int, replaced: int | None = None):
-        self.history.append(f"Hit:True,\tRawAddr:{addr},\tRealAddr:{self._getBlockAddr(addr)},\tSetIndex:{setIndex},\tBlockIndex:{blockIndex},\tReplaced: " + "N/A" if replaced is None else str(replaced))
+        if replaced is None:
+            replaced = -1
+        self.history.append(f"Hit:True,\tRawAddr:{addr},\tRealAddr:{self._getBlockAddr(addr)},\tSetIndex:{setIndex},\tBlockIndex:{blockIndex},\tReplaced: " + "N/A" if replaced == -1 else str(replaced))
 
     def _getBlockValue(self, setIndex: int, blockIndex: int):
         return self._sets[setIndex][blockIndex]
@@ -39,12 +41,22 @@ class Cache(ABC):
 
     def _hit(self, addr: int, inCache: bool, setIndex: int, blockIndex: int):
         if inCache:
-            print(f"Hit for {addr} located at" + "" if self._blocks_per_set == 1 else f" Set {setIndex} in", f"block {setIndex if self._blocks_per_set == 1 else blockIndex}")
+            print(f"Hit for {addr} located at" + ("" if self._blocks_per_set == 1 else f" Set {setIndex} in"), f"block {setIndex if self._blocks_per_set == 1 else blockIndex}")
             self._writeHistory(addr, setIndex, blockIndex)
             # self.history.append(f"Hit:True,\tRawAddr:{addr},\tRealAddr:{self._getBlockAddr(addr)},\tSetIndex:{setIndex},\tBlockIndex:{blockIndex},\tReplaced:N/A")
             return True
         else:       
             return False
+
+    def _findInSet(self, value: int, setIndex: int):
+        l = self._sets[setIndex]
+        for i in range(len(l)):
+            if l[i] == value:
+                return i
+        return -1
+
+    def _nextEmpty(self, setIndex: int):
+        return self._findInSet(-1, setIndex)
 
     @abstractmethod
     def reset(self):
@@ -61,19 +73,17 @@ class Cache(ABC):
         pass
 
     def addrInCache(self, addr) -> tuple[bool, int, int]:
-        index = self._getSetIndex(addr)
-        cache_set = self._sets[index]
-        if addr not in cache_set:
-            return False, -1, -1
-
-        for i in range(len(cache_set)):
-            if addr == cache_set[i]:
-                return True, index, i
-        return False, -1, -1
+        setIndex = self._getSetIndex(addr)
+        blockIndex = self._findInSet(addr, setIndex)
+        
+        if blockIndex != -1:
+            return True, setIndex, blockIndex
+        else:
+            return False, setIndex, -1
 
 class RandomCache(Cache):
-    def __init__(self, sets, blocks_per_set, block_size) -> None:
-        super().__init__(sets, blocks_per_set, block_size)
+    def __init__(self, blocks, blocks_per_set, block_size) -> None:
+        super().__init__(blocks, blocks_per_set, block_size)
 
     def _getNext(self, setIndex):
         return random.randint(0, self.getNumSlots() - 1)
@@ -84,20 +94,20 @@ class RandomCache(Cache):
     def push(self, addr: int):
         inCache, setIndex, blockIndex = self.addrInCache(addr)
         if self._hit(addr, inCache, setIndex, blockIndex):
-            pass
+            return addr
         else:
-            nextBlockIndex = self._getNext(setIndex)
+            blockIndex = self._getNext(setIndex)
             oldVal = self._getBlockValue(setIndex, blockIndex)
             self._writeHistory(addr, setIndex, blockIndex, oldVal)
-            print(f"Miss! :(\nPutting {addr} at" + "" if self._blocks_per_set == 1 else f"Set {setIndex} in", f"block {setIndex if self._blocks_per_set == 1 else nextBlockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
+            print(f"Miss! :(\nPutting {addr}" +"" if self._blocks_per_set == 1 else f" in Set {setIndex}", f"in block {setIndex if self._blocks_per_set == 1 else blockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
             self._setBlockValue(setIndex, blockIndex, addr)
         return oldVal
             
     
 class LRUCache(Cache):
-    def __init__(self, sets, blocks_per_set, block_size) -> None:
-        super().__init__(sets, blocks_per_set, block_size)
-        self._LRUS = [CircularQueue(blocks_per_set) for _ in range(sets)]
+    def __init__(self, blocks, blocks_per_set, block_size) -> None:
+        super().__init__(blocks, blocks_per_set, block_size)
+        self._LRUS = [CircularQueue(blocks_per_set) for _ in range(self._number_of_sets)]
         
     def reset(self):
         super().reset()
@@ -112,12 +122,17 @@ class LRUCache(Cache):
         LRU : CircularQueue = self._LRUS[setIndex]
         if self._hit(addr, inCache, setIndex, blockIndex):
             LRU.find_and_append(addr)
+            return addr
         else:
-            oldVal = LRU.peekTail()
-            _, _, nextBlockIndex = self.addrInCache(oldVal)
+            popped = LRU.enqueue(addr)
+            if popped is not None:
+                oldVal = popped
+            else:
+                oldVal = -1
+
+            blockIndex = self._findInSet(oldVal, setIndex)
             self._writeHistory(addr, setIndex, blockIndex, oldVal)
-            print(f"Miss! :(\nPutting {addr} at" + "" if self._blocks_per_set == 1 else f"Set {setIndex} in", f"block {setIndex if self._blocks_per_set == 1 else nextBlockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
+            print(f"Miss! :(\nPutting {addr} at" + "" if self._blocks_per_set == 1 else f"Set {setIndex} in", f"block {setIndex if self._blocks_per_set == 1 else blockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
             self._setBlockValue(setIndex, blockIndex, addr)
-            LRU.enqueue(addr)
         return oldVal
             
