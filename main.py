@@ -16,12 +16,17 @@ def terminal_input(cache: Cache):
         raw_address = input()
 
         if not raw_address.isdecimal():
+            raw_address = raw_address.lower()
             match raw_address: 
+                case "help" | "h":
+                    print("Valid Commands:\n[help | h] [clear | c]\n[history | h] [print | p]")
                 case "clear" | "c":
                     cache.reset()  
                     print("cache cleared")
                 case "history" | "h":
                     print(cache.history)
+                case "print" | "p":
+                    cache.showCache()
                 case _:
                     print("Error: Unknown Command")
             continue

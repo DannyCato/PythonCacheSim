@@ -29,6 +29,10 @@ class Cache(ABC):
         self._verbose = verbosity
         self.history = History()
 
+    def showCache(self):
+        for i in range(len(self._sets)):
+            print(i , self._sets[i])
+
     def _writeHistory(self, wasHit: bool, addr: int, setIndex: int, blockIndex: int, replaced: int | None = None):
         """
         All in one method to write to the built-in History
@@ -199,7 +203,7 @@ class LRUCache(Cache):
             blockIndex = self._findInSet(oldVal, setIndex)
             self._writeHistory(inCache, addr, setIndex, blockIndex, oldVal)
             if self._verbose:
-                print(f"Miss! :(\nPutting {addr} at" + ("" if self._blocks_per_set == 1 else f"Set {setIndex} in"), f"block {setIndex if self._blocks_per_set == 1 else blockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
+                print(f"Miss! :(\nPutting {addr} at" + ("" if self._blocks_per_set == 1 else f" Set {setIndex} in"), f"block {setIndex if self._blocks_per_set == 1 else blockIndex}. Replacing {(oldVal if oldVal != -1 else 'Invalid')}")
             self._setBlockValue(setIndex, blockIndex, normalizedAddr)
         return False
             
