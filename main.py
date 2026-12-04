@@ -18,7 +18,7 @@ def terminal_input(cache: Cache):
         if not raw_address.isdecimal():
             raw_address = raw_address.lower()
             match raw_address: 
-                case "help" | "h":
+                case "help":
                     print("Valid Commands:\n[help | h] [clear | c]\n[history | h] [print | p]")
                 case "clear" | "c":
                     cache.reset()  
