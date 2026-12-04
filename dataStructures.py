@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 
 class _AbstractQueue(ABC):
     """
-    FiFo
+    Abstract FiFo
     """
     def __init__(self, maxSize: int = -1):
         self._l = list()
@@ -22,16 +22,17 @@ class _AbstractQueue(ABC):
     def __len__(self):
         return len(self._l)
 
+    @abstractmethod
     def find(self, item):
+        """
+        Find an item at an index
+        """
         index = 0
         for i in self:
             if i == item:
                 return index
             index += 1
         return None
-
-    def getMaxSize(self):
-        return self._maxSize
 
     @abstractmethod
     def isFull(self) -> bool:
@@ -61,6 +62,9 @@ class _AbstractQueue(ABC):
     @abstractmethod
     def peek(self, index: int):
         return self._l[index]
+    
+    def getMaxSize(self):
+        return self._maxSize
 
 class Queue(_AbstractQueue):
     def isFull(self):
@@ -119,6 +123,9 @@ class CircularQueue(_AbstractQueue):
         return self._size
 
     def _circlifyIndex(self, index: int):
+        """
+        normalizes the index to be relative to the head, making it fit the Circular Queue's implementation
+        """
         return (self._head + index) % self._size
 
     def _incrementHead(self):
@@ -134,19 +141,31 @@ class CircularQueue(_AbstractQueue):
         return self._size == 0
 
     def peek(self, index: int):
+        """
+        Gets the value at an index
+        """
         return super().peek(self._circlifyIndex(index))
 
     def peekHead(self):
+        """
+        Gets the most recently enqueued value
+        """
         if self._size == 0:
             return None
         return self._l[self._head]
     
     def peekTail(self):
+        """
+        Gets the least recently enqueued value
+        """
         if self._size == 0:
             return None
         return self._l[self._tail]
 
     def pluck_index(self, index):
+        """
+        remove an index from the list and then repopulate it
+        """
         arr = list(self)
         arr.pop(index)
 
@@ -179,6 +198,9 @@ class CircularQueue(_AbstractQueue):
         return True
 
     def dequeue(self):
+        """
+        Remove an item from the list
+        """
         if self.isEmpty():
             return None
         val = self._l[self._tail]
@@ -187,6 +209,9 @@ class CircularQueue(_AbstractQueue):
         return val
 
     def enqueue(self, item):
+        """
+        Push an item onto the list. Will dequeue if full
+        """
         old_val = None
         if self.isFull():
             old_val = self.dequeue()
